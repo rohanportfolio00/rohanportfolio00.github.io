@@ -1,4 +1,4 @@
-name: Stage GOR Life Pages
+name: Publish GOR Life demo
 on:
   workflow_dispatch:
   push:
@@ -7,29 +7,44 @@ permissions:
   contents: read
   pages: write
   id-token: write
+concurrency:
+  group: gor-life-pages
+  cancel-in-progress: false
 jobs:
   deploy:
     runs-on: ubuntu-latest
     environment: github-pages
     steps:
       - uses: actions/configure-pages@v5
-      - name: Stage browser-ready demo only
+      - uses: actions/checkout@v4
+        with:
+          repository: rohanportfolio00/gor-preview
+          ref: main
+          path: private-drop
+          ssh-key: ${{ secrets.GOR_PAGES_READ_KEY }}
+          persist-credentials: false
+          sparse-checkout: |
+            gor-site-01.zip
+            gor-site-02.zip
+            gor-site-03.zip
+            gor-demo-fixes.zip
+          sparse-checkout-cone-mode: false
+      - name: Validate and stage the browser-ready demo only
         shell: bash
         run: |
           set -euo pipefail
           mkdir -p public/gor-preview
           for n in 01 02 03; do
-            curl -fsSL --retry 2 "https://raw.githubusercontent.com/rohanportfolio00/gor-preview/main/gor-site-$n.zip" -o "$RUNNER_TEMP/gor-$n.zip"
-            unzip -tq "$RUNNER_TEMP/gor-$n.zip"
-            unzip -oq "$RUNNER_TEMP/gor-$n.zip" -d public/gor-preview
+            unzip -tq "private-drop/gor-site-$n.zip"
+            unzip -oq "private-drop/gor-site-$n.zip" -d public/gor-preview
           done
+          unzip -tq private-drop/gor-demo-fixes.zip
+          unzip -oq private-drop/gor-demo-fixes.zip -d public/gor-preview
           test -s public/gor-preview/index.html
-          test -s public/gor-preview/shop/index.html
-          test -s public/gor-preview/account/index.html
+          grep -qi 'demo sign-in' public/gor-preview/account/index.html
           test -s public/gor-preview/cart/index.html
           test "$(find public/gor-preview/p -name index.html | wc -l)" -eq 33
           test -z "$(find public -type f -iname '*.zip' -print -quit)"
-          printf '%s\n' 'GOR Life static site staged; no source archives.' > public/gor-pages-check.txt
       - uses: actions/upload-pages-artifact@v3
         with:
           path: public
