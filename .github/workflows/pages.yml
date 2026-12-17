@@ -45,6 +45,24 @@ jobs:
           test -s public/gor-preview/cart/index.html
           test "$(find public/gor-preview/p -name index.html | wc -l)" -eq 33
           test -z "$(find public -type f -iname '*.zip' -print -quit)"
+      - name: Keep existing GOR links working
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          from html import escape
+          from json import dumps
+          site = Path('public/gor-preview')
+          for path in site.rglob('index.html'):
+              prefix = path.relative_to(site).parent.as_posix()
+              suffix = '' if prefix == '.' else prefix.strip('/') + '/'
+              target = 'https://rohanportfolio00.github.io/the-gor-life/' + suffix
+              text = path.read_text()
+              marker = '<script data-gor-legacy>location.replace(' + dumps(target) + '+location.search+location.hash)</script><noscript><meta http-equiv="refresh" content="0;url=' + escape(target, quote=True) + '"></noscript>'
+              if '<head>' not in text:
+                  raise ValueError(str(path))
+              path.write_text(text.replace('<head>', '<head>' + marker, 1))
+          PY
       - uses: actions/upload-pages-artifact@v3
         with:
           path: public
